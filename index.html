@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sheetwise • Print planner</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:620px;padding:26px 18px;background:#f7f4eb;color:#103e35;font:16px/1.5 system-ui}
+header{letter-spacing:3px;font-size:13px;font-weight:800}h1{font: bold 38px Georgia;margin:22px 0 6px}p{margin:5px 0 22px}
+.grid,nav{display:grid;grid-template-columns:1fr 1fr;gap:14px}input,select,button{font:inherit;border:1px solid #bfcac2;background:white;color:inherit;border-radius:9px;width:100%;padding:10px;margin-top:5px}
+label{font-size:14px;font-weight:600;min-width:0}section{background:#10483c;color:white;border-radius:16px;padding:18px;margin:20px 0}strong{display:block;font:36px Georgia;color:#ffe1a0}
+article{background:white;box-shadow:0 3px 0 #e4dfd0;padding:20px 4px;text-align:center;border-radius:6px}b{display:block;font-size:21px}button{cursor:pointer}button:disabled{opacity:.45}small{display:block;margin-top:20px}
+strong{font-size:clamp(21px,5vw,30px);overflow-wrap:anywhere}input,select{font-size:16px}button:enabled:hover{background:#ffe1a0}nav{margin-top:12px}#position{margin:12px 0}section{margin:12px 0}#error:empty{display:none}
+@media print{nav,#jump{display:none}section,strong{background:white;color:black}}
+</style>
+<header>▤ &nbsp; SHEETWISE</header><h1>Plan your print run</h1>
+<p>Count sheets and check both sides before printing.</p>
+<form class="grid">
+<label>Document pages<input id="pages" type="number" required min="1" max="100000" value="13"></label>
+<label>Copies<input id="copies" type="number" required min="1" max="10000" value="2"></label>
+<label>Pages per side<select id="layout"><option>1</option><option selected>2</option><option>4</option><option>6</option><option>9</option></select></label>
+<label>Printing<select id="mode"><option>Double-sided</option><option>Single-sided</option></select></label><label>Paper size<select id="paper"><option>A4</option><option>A3</option><option>A5</option><option>Letter</option></select></label>
+<label>Weight (GSM)<input id="gsm" type="number" required min="30" max="500" value="80"></label></form>
+<p role="alert" id="error"></p>
+<main aria-live="polite">
+<section class="grid"><div><strong id="total"></strong>Sheets needed</div><div><strong id="sides"></strong>Printed sides</div><div><strong id="weight"></strong>Paper only</div><div><strong id="saved"></strong>Sheets saved¹</div></section>
+<label>Jump to sheet<input type="number" min="1" value="1" id="jump"></label>
+<p id="position"></p>
+<div class="grid"><article>Front<b id="front"></b></article><article>Back<b id="back"></b></article></div>
+<nav><button id="prev">← Previous</button><button id="next">Next →</button></nav>
+</main>
+<small>¹ Compared with one page per sheet, single-sided. Weight excludes ink, covers, binding and packaging.</small><small>Each copy starts on a fresh sheet. Preview shows page numbers in reading order. No file upload needed.</small>
+<script src="planner.js"></script>
+<script>
+const el = id => document.getElementById(id)
+let n = 1
+const sizes = {A4:[210,297],A3:[297,420],A5:[148,210],Letter:[216,279]}
+function render(){
+  const ok = document.querySelector('form').checkValidity()
+  document.querySelector('main').hidden = !ok
+  el('error').textContent = ok ? '' : 'Enter whole numbers from 1 to 100,000 pages and 1 to 10,000 copies and 30 to 500 GSM.'
+  if(!ok)return
+  const result = plan(+el('pages').value,+el('copies').value,+el('layout').value,el('mode').selectedIndex===0)
+  el('total').textContent = result.sheets.toLocaleString('en-IN')
+  el('sides').textContent = result.printedSides.toLocaleString('en-IN')
+  el('jump').max=result.perCopy
+  el('jump').value=n
+  const grams=paperGrams(result.sheets,...sizes[el('paper').value],+el('gsm').value)
+  el('weight').textContent=grams<1000 ? grams+' g' : (grams/1000).toLocaleString('en-IN',{maximumFractionDigits:3})+' kg'
+  el('saved').textContent=(+el('pages').value*+el('copies').value-result.sheets).toLocaleString('en-IN')
+  el('position').textContent = 'Sheet '+n+' of '+result.perCopy+' in each copy'
+  const faces = result.sheet(n)
+  el('front').textContent = faces[0]
+  el('back').textContent = faces[1]
+  el('prev').disabled = n===1
+  el('next').disabled = n===result.perCopy
+}
+document.querySelector('form').oninput=()=>{n=1;render()}
+el('jump').onchange=()=>{
+  const field = el('jump')
+  if (!field.value || !field.reportValidity()) { field.value=n; return }
+  n=Number(field.value)
+  render()
+}
+document.querySelector('form').onsubmit=e=>e.preventDefault()
+el('prev').onclick=()=>{n--;render()}
+el('next').onclick=()=>{n++;render()}
+render()
+</script></html>
